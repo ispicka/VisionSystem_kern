@@ -112,7 +112,7 @@ public static class VisionVerifyEngine
         DrawOriginalOverlay(panelOriginal, diag, res);
 
         using var panelMask = new Mat();
-        Cv2.CvtColor(picBin, panelMask, ColorConversionCodes.GRAY2BGR);
+        Cv2.CvtColor(picB, panelMask, ColorConversionCodes.GRAY2BGR);
         DrawMaskOverlay(panelMask, diag);
 
         using var panelMatlab = RenderAlgoCropPanel(src, diag, diag?.Matlab, title: "Detekce Matlab");
@@ -197,7 +197,7 @@ public static class VisionVerifyEngine
 
     private static void DrawMaskOverlay(Mat imgBgr, DetectionDiagnostics? d)
     {
-        Cv2.PutText(imgBgr, "BINARNI MASKA (AND RGB)", new Point(10, 25), HersheyFonts.HersheySimplex, 0.75, new Scalar(255, 255, 0), 2);
+        Cv2.PutText(imgBgr, "BINARNI MASKA (B-THR)", new Point(10, 25), HersheyFonts.HersheySimplex, 0.75, new Scalar(255, 255, 0), 2);
         if (d is null) return;
 
         Cv2.Rectangle(imgBgr, new Rect(d.Border1.X, d.Border1.Y, d.Border1.W, d.Border1.H), new Scalar(0, 255, 255), 2);

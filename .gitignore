@@ -1,17 +1,9 @@
-## Visual Studio / .NET
-.vs/
-**/[Bb]in/
-**/[Oo]bj/
+bin/
+obj/
+.vscode/
+.idea/
+_output/
 *.user
 *.suo
-*.userosscache
-*.sln.docstates
-*.cache
 *.log
-
-# Rider
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
+.vs/

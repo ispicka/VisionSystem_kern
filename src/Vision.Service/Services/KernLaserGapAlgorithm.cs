@@ -139,8 +139,12 @@ public sealed class KernLaserGapAlgorithm
             if (tmpRect.Width < 5 || tmpRect.Height < 5)
                 return new Result(false, double.NaN, 0.0, "tmpRect too small", xI, yI, null, null, null);
 
-            // Ridge yLine[x] from picBin in tmpRect
-            using var picBinTmp = new Mat(picBin, tmpRect);
+            // tmpRect mask for ridge/contact analysis
+            // MATLAB reference: create picTrg by B-channel threshold, then clear pixels LEFT of the 2nd regression line (a2,b2) to suppress reflections.
+            using var picTrgTmp = new Mat(picB, tmpRect).Clone();
+            ClearLeftOfLineInPlace(picTrgTmp, tmpRect, a2, b2);
+
+            // Ridge yLine[x] from picTrgTmp in tmpRect
             var yLine = new float[tmpRect.Width];
             for (int i = 0; i < yLine.Length; i++) yLine[i] = float.NaN;
 
@@ -150,7 +154,7 @@ public sealed class KernLaserGapAlgorithm
                 int cnt = 0;
                 for (int y = 0; y < tmpRect.Height; y++)
                 {
-                    if (picBinTmp.At<byte>(y, x) == 255)
+                    if (picTrgTmp.At<byte>(y, x) == 255)
                     {
                         sumY += y;
                         cnt++;
@@ -231,7 +235,7 @@ public sealed class KernLaserGapAlgorithm
                 $"thr=({thrR},{thrG},{thrB}) " +
                 $"roi=({border1.X},{border1.Y},{border1.Width},{border1.Height}) " +
                 $"maxPos={maximumPosition} w2={border2Width} scale={maxPosScale:0.###} off={maxPosExtra} " +
-                $"n1={n1} n2={n2} I=({xI:0},{yI:0}) tmp=({tmpRect.X},{tmpRect.Y},{tmpRect.Width},{tmpRect.Height}) " +
+                $"n1={n1} n2={n2} I=({xI:0},{yI:0}) tmp=({tmpRect.X},{tmpRect.Y},{tmpRect.Width},{tmpRect.Height}) tmpMask=BOnly+ClearLeft(a2) " +
                 $"matlab={(iCurv.HasValue ? iCurv.Value.ToString() : "NA")} " +
                 $"settle={(iSettle.HasValue ? iSettle.Value.ToString() : "NA")} gapPx={(double.IsNaN(gapPx) ? "NA" : gapPx.ToString("0.##"))}";
 
@@ -394,6 +398,41 @@ public sealed class KernLaserGapAlgorithm
         for (int y = ymin; y <= ymax; y++)
             for (int x = xmin; x <= x2; x++)
                 picBin.Set<byte>(y, x, picBbin.At<byte>(y, x));
+    }
+
+    /// <summary>
+    /// Clears pixels in the tmpRect mask that lie to the LEFT of the 2nd regression line (a2,b2).
+    /// MATLAB reference: for each row y, compute xLine = (y - b2) / a2 and set mask(y, xStart..xLine)=0.
+    /// </summary>
+    private static void ClearLeftOfLineInPlace(Mat maskTmp, Rect tmpRectGlobal, double a2, double b2)
+    {
+        if (maskTmp is null || maskTmp.Empty())
+            return;
+
+        if (double.IsNaN(a2) || double.IsInfinity(a2) || Math.Abs(a2) < 1e-12)
+            return;
+
+        int w = maskTmp.Cols;
+        int h = maskTmp.Rows;
+
+        for (int yLocal = 0; yLocal < h; yLocal++)
+        {
+            int yGlobal = tmpRectGlobal.Y + yLocal;
+
+            // x where the line crosses this y
+            double xLine = (yGlobal - b2) / a2;
+            int xCutGlobal = (int)Math.Round(xLine);
+
+            int xCutLocal = xCutGlobal - tmpRectGlobal.X;
+            if (xCutLocal < 0)
+                continue;
+
+            if (xCutLocal >= w)
+                xCutLocal = w - 1;
+
+            for (int xLocal = 0; xLocal <= xCutLocal; xLocal++)
+                maskTmp.Set<byte>(yLocal, xLocal, 0);
+        }
     }
 
     private static bool TryIntersection(double a1, double b1, double a2, double b2, out double x, out double y)
